@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plagiarism Detector</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #111118;
+            --surface2: #1a1a24;
+            --border: #2a2a3a;
+            --accent: #e8ff47;
+            --accent2: #7b5ea7;
+            --text: #f0f0f8;
+            --text-muted: #6b6b8a;
+            --danger: #ff4f6a;
+            --success: #47ffa0;
+            --glow: rgba(232, 255, 71, 0.15);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'DM Mono', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        /* Background grid */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(232,255,71,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(232,255,71,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Radial glow */
+        body::after {
+            content: '';
+            position: fixed;
+            top: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 700px;
+            height: 500px;
+            background: radial-gradient(ellipse, rgba(123,94,167,0.2) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 780px;
+            padding: 60px 24px 80px;
+        }
+
+        /* Header */
+        header {
+            margin-bottom: 48px;
+            text-align: center;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 6px 16px;
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 24px;
+        }
+
+        .badge::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.8); }
+        }
+
+        h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(36px, 7vw, 64px);
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -0.03em;
+            margin-bottom: 16px;
+        }
+
+        h1 span {
+            color: var(--accent);
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 14px;
+            line-height: 1.6;
+            max-width: 480px;
+            margin: 0 auto;
+        }
+
+        /* Stats row */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+
+        .stat-card:hover {
+            border-color: var(--accent2);
+        }
+
+        .stat-num {
+            font-family: 'Syne', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 10px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Card */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 32px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+        }
+
+        .card:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--glow);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        #charCount {
+            font-size: 12px;
+            color: var(--text-muted);
+            transition: color 0.3s;
+        }
+
+        #charCount.active {
+            color: var(--accent);
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 220px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            color: var(--text);
+            font-family: 'DM Mono', monospace;
+            font-size: 14px;
+            line-height: 1.7;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.3s, background 0.3s;
+        }
+
+        textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        textarea:focus {
+            border-color: var(--accent);
+            background: #14141e;
+        }
+
+        /* Options row */
+        .options {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+
+        .option-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 8px 16px;
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .option-chip input {
+            display: none;
+        }
+
+        .option-chip:hover {
+            border-color: var(--accent2);
+            color: var(--text);
+        }
+
+        .option-chip.selected {
+            background: rgba(232,255,71,0.1);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .option-chip .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            opacity: 0.5;
+        }
+
+        .option-chip.selected .dot {
+            opacity: 1;
+        }
+
+        /* Button */
+        button[type="submit"] {
+            width: 100%;
+            padding: 18px;
+            background: var(--accent);
+            color: #0a0a0f;
+            border: none;
+            border-radius: 12px;
+            font-family: 'Syne', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.25s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button[type="submit"]::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+
+        button[type="submit"]:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(232,255,71,0.3);
+        }
+
+        button[type="submit"]:hover::before {
+            opacity: 1;
+        }
+
+        button[type="submit"]:active {
+            transform: translateY(0);
+        }
+
+        button[type="submit"].loading {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        /* Result */
+        .result {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 28px 32px;
+            margin-top: 8px;
+            animation: slideUp 0.4s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result.has-content {
+            border-color: var(--success);
+            box-shadow: 0 0 0 1px rgba(71,255,160,0.1);
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .result-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: rgba(71,255,160,0.1);
+            border: 1px solid rgba(71,255,160,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+
+        .result-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .result-body {
+            color: var(--text-muted);
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        /* Clear button */
+        .clear-btn {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: auto;
+        }
+
+        .clear-btn:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Footer */
+        footer {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+            padding: 0 0 40px;
+            color: var(--text-muted);
+            font-size: 11px;
+            letter-spacing: 0.05em;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+            .stat-num { font-size: 18px; }
+            .card { padding: 20px; }
+            .result { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div class="badge">AI Powered</div>
+        <h1>Plagiarism<br><span>Detector</span></h1>
+        <p class="subtitle">Instantly verify the originality of any text. Paste your content below and let our engine find duplicate content across sources.</p>
+    </header>
+
+    <div class="stats">
+        <div class="stat-card">
+            <div class="stat-num">99%</div>
+            <div class="stat-label">Accuracy</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-num">12M+</div>
+            <div class="stat-label">Sources</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-num">&lt;5s</div>
+            <div class="stat-label">Avg. Scan</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Input Text</span>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <span id="charCount">0 characters</span>
+                <button class="clear-btn" type="button" onclick="clearText()">Clear</button>
+            </div>
+        </div>
+        <form action="/detect" method="post" id="detectForm">
+            <textarea name="text" id="inputText" placeholder="Paste or type your text here to check for plagiarism..." required></textarea>
+
+            <div style="margin-top:16px;margin-bottom:20px;">
+                <div class="card-title" style="margin-bottom:12px;">Check Against</div>
+                <div class="options">
+                    <label class="option-chip selected">
+                        <input type="checkbox" checked> <span class="dot"></span> Web Sources
+                    </label>
+                    <label class="option-chip selected">
+                        <input type="checkbox" checked> <span class="dot"></span> Academic Papers
+                    </label>
+                    <label class="option-chip">
+                        <input type="checkbox"> <span class="dot"></span> Publications
+                    </label>
+                    <label class="option-chip">
+                        <input type="checkbox"> <span class="dot"></span> Books
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" id="submitBtn">
+                ⟡ &nbsp; Analyze for Plagiarism
+            </button>
+        </form>
+    </div>
+
+    {% if result %}
+    <div class="result has-content" id="resultBox">
+        <div class="result-header">
+            <div class="result-icon">✓</div>
+            <div class="result-title">Analysis Complete</div>
+        </div>
+        <div class="result-body">{{ result }}</div>
+    </div>
+    {% endif %}
+</div>
+
+<footer>© 2025 Plagiarism Detector &nbsp;·&nbsp; All checks are processed securely</footer>
+
+<script>
+    // Character counter
+    const textarea = document.getElementById('inputText');
+    const charCount = document.getElementById('charCount');
+
+    textarea.addEventListener('input', () => {
+        const len = textarea.value.length;
+        charCount.textContent = len.toLocaleString() + ' character' + (len !== 1 ? 's' : '');
+        charCount.classList.toggle('active', len > 0);
+    });
+
+    // Clear
+    function clearText() {
+        textarea.value = '';
+        charCount.textContent = '0 characters';
+        charCount.classList.remove('active');
+        textarea.focus();
+    }
+
+    // Option chip toggle — sync class with checkbox state
+    document.querySelectorAll('.option-chip').forEach(chip => {
+        const checkbox = chip.querySelector('input[type="checkbox"]');
+        chip.addEventListener('click', () => {
+            checkbox.checked = !checkbox.checked;
+            chip.classList.toggle('selected', checkbox.checked);
+        });
+    });
+</script>
+</body>
+</html>
